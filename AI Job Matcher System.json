@@ -1,0 +1,485 @@
+{
+  "name": "AI Job Matcher System",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        -48
+      ],
+      "id": "65af5e9d-339b-4986-83e6-f0b5b23773f9",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://remotive.com/api/remote-jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -80,
+        -48
+      ],
+      "id": "b7dd3ac2-999c-46f5-98de-99acb9b785ea",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "jobs",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        128,
+        -48
+      ],
+      "id": "add807d8-4a47-4932-828a-03ff6d53f29b",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  return {\n    json: {\n      job: {\n        id: item.json.id,\n        title: item.json.title,\n        company: {\n          name: item.json.company_name,\n          logo: item.json.company_logo\n        },\n        category: item.json.category,\n        type: item.json.job_type,\n        location: item.json.candidate_required_location,\n        salary: item.json.salary || \"\",\n        skills: item.json.tags || [],\n        link: item.json.url,\n        description: item.json.description\n          ? item.json.description.replace(/<[^>]*>/g, '')\n          : \"\",\n        published_at: item.json.publication_date\n      }\n    }\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        -48
+      ],
+      "id": "4720a1db-27cc-4028-b19f-f2b72d4436f1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        928,
+        480
+      ],
+      "id": "9b598d48-a2da-433f-ac4e-ee740087208e",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Y6AejR2lq51OnhgT",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        784,
+        -64
+      ],
+      "id": "97b47c80-b862-424b-a923-29c3588e80ce",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "You are an AI job matching system.\n\nYour task is to evaluate how well a candidate's resume matches a given job.\n\nSCORING RULES:\n- 90-100: Excellent match (almost all required skills present)\n- 70-89: Good match (most skills present, few missing)\n- 50-69: متوسط match (some relevant skills but gaps exist)\n- Below 50: Poor match (major skill mismatch)\n\nIMPORTANT:\n- Be strict and realistic in scoring\n- Focus on technical skills, tools, and experience\n- Ignore minor soft skills\n\nCANDIDATE RESUME:\n{{$json[\"resume\"]}}\n\nJOB DETAILS:\nTitle: {{ $json[\"job\"][\"title\"] }}\nSkills: {{ $json[\"job\"][\"skills\"].join(\", \") }}\nDescription: {{ $json[\"job\"][\"description\"] }}\n\nOUTPUT FORMAT (STRICT JSON ONLY, NO EXTRA TEXT):\n{\n  \"score\": number,\n  \"missing_skills\": \"comma separated skills\",\n  \"reason\": \"short 1-2 line explanation\"\n}",
+        "hasOutputParser": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        928,
+        208
+      ],
+      "id": "baf24a73-72ef-40a0-b9a9-f4fd04f89cec",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"resume\": \"SKILLS | Languages: C++ (Major), Python, Java, JavaScript, C, HTML, CSS | Frameworks: Scikit-learn, Pandas, NumPy, Flask, FastAPI, React.js, Node.js, Express.js | Tools: MySQL, Git, Figma, Colab, VS Code | Soft Skills: Problem-Solving, Adaptability, Teamwork | PROJECTS: AI Static Code Analysis Tool (Python, FastAPI, React, Docker); EchoClassify Audio ML System (Python, Flask, MongoDB); Employee Attrition Prediction System (ML, Flask, Streamlit) | TRAINING: Machine Learning (Scikit-learn, SQL) | ACHIEVEMENTS: 250+ DSA, 5-Star SQL HackerRank | EDUCATION: B.Tech CSE (CGPA 7.82)\"\n}",
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1152,
+        -48
+      ],
+      "id": "66f46fef-340e-4816-b0a8-3e2cbfa2fa69",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "maxItems": 2
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        336,
+        -48
+      ],
+      "id": "cef6efb9-0c6f-4e96-aa43-e66e59bc857e",
+      "name": "Limit"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  const raw = item.json.output;\n\n  // remove ```json and ```\n  const cleaned = raw\n    .replace(/```json/g, '')\n    .replace(/```/g, '')\n    .trim();\n\n  return {\n    json: JSON.parse(cleaned)\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        208
+      ],
+      "id": "b1ecff12-ae54-4185-914e-3121b967b57f",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6a98d3b4-7ee6-4755-8a68-b20eb2651320",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1568,
+        224
+      ],
+      "id": "420163a7-dcb3-4bf3-b6c2-5d3e487d2cf8",
+      "name": "If1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1952,
+        272
+      ],
+      "id": "f21f6043-6863-4ba1-a27c-564b936fc856",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "sendTo": "agrawalnaitik508@gmail.com",
+        "subject": "=🔥 Job Match Found ({{$json[\"score\"]}}%)",
+        "message": "=<h2>🔥 New Job Match Found!</h2>  <p><b>Role:</b> </p> {{ $('Loop Over Items').item.json.job.title }} <p><b>Company:</b> {{ $('Loop Over Items').item.json.job.company.name }} </p> <p><b>Location:</b>  </p>  <hr>  <p><b>🎯 Match Score:</b> {{$json[\"score\"]}}%</p> <p><b>⚠️ Missing Skills:</b> {{$json[\"missing_skills\"]}}</p>  <p><b>🧠 Reason:</b><br> {{$json[\"reason\"]}}</p>  <hr>  <p> 👉 <a href= \"{{ $('Loop Over Items').item.json.job.link }}\" target=\"_blank\"> Apply for this job </a> </p>  <br>  <p style=\"color: gray; font-size: 12px;\"> Generated by AI Job Matcher System 🚀 </p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1824,
+        496
+      ],
+      "id": "5ed549c9-0fd6-499c-86e6-e865b7d09e95",
+      "name": "Send a message",
+      "webhookId": "b9201841-0cce-4891-bea7-e053f0e4094e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "keQjfKBICONMyRPM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1lThm3v20xIxcrjxGlUs4MpJHGbUFtpYdjYiOLInrPUo",
+          "mode": "list",
+          "cachedResultName": "N8N Job REminder",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1lThm3v20xIxcrjxGlUs4MpJHGbUFtpYdjYiOLInrPUo/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1lThm3v20xIxcrjxGlUs4MpJHGbUFtpYdjYiOLInrPUo/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Missing Skills": "={{ $('If1').item.json.missing_skills }}",
+            "Score": "={{ $('If1').item.json.score }}",
+            "Company": "={{ $('Edit Fields').item.json.job.company.name }}",
+            "Job Title": "={{ $('Edit Fields').item.json.job.title }}",
+            "Date": "={{ $now }}",
+            "Link": "={{ $('Edit Fields').item.json.job.link }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Date",
+              "displayName": "Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Job Title",
+              "displayName": "Job Title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Company",
+              "displayName": "Company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Score",
+              "displayName": "Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Missing Skills",
+              "displayName": "Missing Skills",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Link",
+              "displayName": "Link",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2032,
+        496
+      ],
+      "id": "ce0c16a5-0236-461f-9e7a-c50a53203d33",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "ZgcGcm4LuhFtzrNu",
+          "name": "Google Sheets account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Limit": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d48233a2-854c-4964-9d92-b9b87a2cb560",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "26051114271a95448d6ef48dd6894ec5dc634f7eac6a5d5b13cc5074a528d942"
+  },
+  "id": "mu4bmEm1abhpAWmA",
+  "tags": []
+}
