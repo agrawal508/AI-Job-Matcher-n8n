@@ -27,7 +27,7 @@ This project is an AI-powered automation system that fetches job listings and ma
 6. Send notifications
 
 ## 📷 Screenshot
-(Add your workflow image here)
+<img src="screenshots/workflow.png" width="800"/>
 
 ## 📂 How to Use
 1. Import workflow.json into n8n
